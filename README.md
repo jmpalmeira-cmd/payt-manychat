@@ -13,6 +13,7 @@ Webhooks que recebem eventos da PayT e atualizam contatos, tags, campos e flows 
 - `POST /api/reembolso`: solicitação de reembolso.
 - `POST /api/upsell`: upsell aprovado (`status: paid`).
 - `POST /api/kiwify`: eventos assinados da Kiwify para as tags de compra, carrinho e reembolso.
+- `POST /api/hubla`: compras, reembolsos e chargebacks da Hubla usando as mesmas tags atuais do ManyChat.
 
 ## Configuração
 
@@ -20,6 +21,8 @@ Copie `.env.example` para o ambiente local ou configure as mesmas variáveis no 
 
 - `MANYCHAT_API_KEY`: token da API pública do ManyChat.
 - `KIWIFY_WEBHOOK_TOKEN`: token usado para validar a assinatura dos webhooks da Kiwify.
+- `HUBLA_WEBHOOK_TOKEN`: token de autenticação gerado pela integração de Webhook da Hubla.
+- `HUBLA_PRODUCT_IDS`: IDs dos produtos Hubla aceitos, separados por vírgula.
 - `TAG_*_ID`: IDs das tags usadas por cada automação.
 - `FLOW_PUP` e `FLOW_EXPIRADO`: identificadores dos flows do ManyChat.
 
