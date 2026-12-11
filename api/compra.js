@@ -47,21 +47,24 @@ export default async function handler(req, res) {
 
     const API_KEY = process.env.MANYCHAT_API_KEY;
     const produtoNormalizado = produto.toLowerCase();
+    const ehCombo = produtoNormalizado.includes("combo social media");
     const ehAcelera = produtoNormalizado.includes("acelera");
     const ehPack = produtoNormalizado.includes("pack") && produtoNormalizado.includes("port");
-    const TAG_COMPRADOR = ehAcelera
-      ? process.env.TAG_COMPRADOR_ACELERA_ID
-      : ehPack
-        ? process.env.TAG_COMPROU_UPSELL_ID
-        : process.env.TAG_COMPRADOR_ID;
-    const TAG_CARRINHO = ehAcelera || ehPack
+    const TAGS_COMPRADOR = ehCombo
+      ? [process.env.TAG_COMPRADOR_ID, process.env.TAG_COMPROU_UPSELL_ID]
+      : [ehAcelera
+          ? process.env.TAG_COMPRADOR_ACELERA_ID
+          : ehPack
+            ? process.env.TAG_COMPROU_UPSELL_ID
+            : process.env.TAG_COMPRADOR_ID];
+    const TAG_CARRINHO = ehCombo || ehAcelera || ehPack
       ? null
       : process.env.TAG_CARRINHO_ABANDONADO_ID;
-    const TAG_REEMBOLSO = ehAcelera || ehPack
+    const TAG_REEMBOLSO = ehCombo || ehAcelera || ehPack
       ? null
       : process.env.TAG_REEMBOLSO_ID;
 
-    if (!API_KEY || !TAG_COMPRADOR) {
+    if (!API_KEY || TAGS_COMPRADOR.some((tag) => !tag)) {
       return responderErro(res, "Variaveis de ambiente incompletas (compra)");
     }
 
@@ -86,7 +89,9 @@ export default async function handler(req, res) {
       await definirCampoPorId(id, 14453438, email, API_KEY);
     }
 
-    await adicionarTag(id, TAG_COMPRADOR, API_KEY);
+    for (const tag of TAGS_COMPRADOR) {
+      await adicionarTag(id, tag, API_KEY);
+    }
 
     console.log("SUCESSO: Compra aprovada ->", nome, "| Tags limpas:", jaExistia);
     return res.status(200).json({

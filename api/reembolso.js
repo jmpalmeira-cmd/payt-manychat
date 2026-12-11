@@ -38,16 +38,19 @@ export default async function handler(req, res) {
 
     const API_KEY = process.env.MANYCHAT_API_KEY;
     const produtoNormalizado = produto.toLowerCase();
+    const ehCombo = produtoNormalizado.includes("combo social media");
     const ehAcelera = produtoNormalizado.includes("acelera");
     const ehPack = produtoNormalizado.includes("pack") && produtoNormalizado.includes("port");
     const TAG_REEMBOLSO = ehAcelera || ehPack ? null : process.env.TAG_REEMBOLSO_ID;
-    const TAG_COMPRADOR = ehAcelera
-      ? process.env.TAG_COMPRADOR_ACELERA_ID
-      : ehPack
-        ? process.env.TAG_COMPROU_UPSELL_ID
-        : process.env.TAG_COMPRADOR_ID;
+    const TAGS_COMPRADOR = ehCombo
+      ? [process.env.TAG_COMPRADOR_ID, process.env.TAG_COMPROU_UPSELL_ID]
+      : [ehAcelera
+          ? process.env.TAG_COMPRADOR_ACELERA_ID
+          : ehPack
+            ? process.env.TAG_COMPROU_UPSELL_ID
+            : process.env.TAG_COMPRADOR_ID];
 
-    if (!API_KEY || (!TAG_REEMBOLSO && !TAG_COMPRADOR)) {
+    if (!API_KEY || TAGS_COMPRADOR.some((tag) => !tag)) {
       return responderErro(res, "Variáveis de ambiente incompletas (reembolso)");
     }
 
@@ -57,10 +60,12 @@ export default async function handler(req, res) {
 
     const id = subscriber.id;
 
-    // 2. Remove tag [PUP] [COMPRADORES SMIA]
+    // 2. Remove as tags de comprador dos produtos reembolsados
     const tagsAtuais = new Set((subscriber.tags || []).map((tag) => String(tag.id)));
-    if (TAG_COMPRADOR && tagsAtuais.has(String(TAG_COMPRADOR))) {
-      await removerTag(id, TAG_COMPRADOR, API_KEY);
+    for (const tag of TAGS_COMPRADOR) {
+      if (tag && tagsAtuais.has(String(tag))) {
+        await removerTag(id, tag, API_KEY);
+      }
     }
 
     // 3. Adiciona tag [PUP] [REEMBOLSO SMIA]

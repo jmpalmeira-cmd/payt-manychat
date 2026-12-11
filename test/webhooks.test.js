@@ -152,6 +152,59 @@ test("POST /api/compra não tenta remover tags ausentes antes de aplicar a compr
   assert.equal(urls.some((url) => url.includes("addTag")), true);
 });
 
+test("POST /api/compra do combo aplica as tags de SMIA e Pack", async (t) => {
+  configurarAmbiente();
+  const chamadas = [];
+  substituirFetch(t, async (url, options = {}) => {
+    chamadas.push({ url: String(url), body: options.body });
+    return respostaManyChat(
+      String(url).includes("createSubscriber")
+        ? { status: "success", data: { id: 456 } }
+        : { status: "success", data: {} },
+    );
+  });
+
+  const res = await executar("compra", "POST", criarPayload({
+    status: "paid",
+    product: { name: "Combo Social Media" },
+  }));
+
+  assert.equal(res.statusCode, 200);
+  const tags = chamadas
+    .filter(({ url }) => url.includes("/subscriber/addTag"))
+    .map(({ body }) => JSON.parse(body).tag_id);
+  assert.deepEqual(tags, [102, 104]);
+});
+
+test("POST /api/reembolso do combo remove as tags de SMIA e Pack", async (t) => {
+  configurarAmbiente();
+  const chamadas = [];
+  substituirFetch(t, async (url, options = {}) => {
+    chamadas.push({ url: String(url), body: options.body });
+    if (String(url).includes("createSubscriber")) {
+      return respostaManyChat({ status: "error" }, 400);
+    }
+    if (String(url).includes("findByCustomField")) {
+      return respostaManyChat({
+        status: "success",
+        data: [{ id: 456, tags: [{ id: 102 }, { id: 104 }] }],
+      });
+    }
+    return respostaManyChat({ status: "success", data: {} });
+  });
+
+  const res = await executar("reembolso", "POST", criarPayload({
+    status: "refunded",
+    product: { name: "Combo Social Media" },
+  }));
+
+  assert.equal(res.statusCode, 200);
+  const tags = chamadas
+    .filter(({ url }) => url.includes("/subscriber/removeTag"))
+    .map(({ body }) => JSON.parse(body).tag_id);
+  assert.deepEqual(tags, [102, 104]);
+});
+
 test("POST /api/compra retorna erro quando o ManyChat não salva o email", async (t) => {
   configurarAmbiente();
   let chamada = 0;
